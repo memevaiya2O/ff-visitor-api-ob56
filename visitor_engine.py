@@ -79,7 +79,14 @@ async def async_visit_single(client: httpx.AsyncClient, bot: Dict[str, Any], tar
         if not jwt_token:
             return False
 
+    account_id = int(bot.get("account_id") or bot.get("uid") or 0)
     server_host = (bot.get("server_url") or "https://clientbp.ppmainecoonghj.com").rstrip("/")
+    
+    # 1. Encrypt GetLoginData payload for bot's own session
+    gld_pb = encode_varint((1 << 3) | 0) + encode_varint(account_id)
+    enc_gld = AES.new(AES_KEY, AES.MODE_CBC, AES_IV).encrypt(pad(gld_pb, AES.block_size))
+
+    # 2. Encrypt target UID lookup payload
     req_pb = encode_varint((1 << 3) | 0) + encode_varint(int(target_uid))
     enc_lookup = AES.new(AES_KEY, AES.MODE_CBC, AES_IV).encrypt(pad(req_pb, AES.block_size))
 
@@ -98,15 +105,25 @@ async def async_visit_single(client: httpx.AsyncClient, bot: Dict[str, Any], tar
     }
 
     try:
+        # Step 1: Initialize Session via GetLoginData
+        await client.post(f"{server_host}/GetLoginData", headers=hdrs, content=enc_gld)
+
+        # Step 2: Request GetPlayerPersonalShow
         r_show = await client.post(f"{server_host}/GetPlayerPersonalShow", headers=hdrs, content=enc_lookup)
         if r_show.status_code == 401:
             fresh_jwt = await refresh_bot_token(bot)
             if fresh_jwt:
                 hdrs["Authorization"] = f"Bearer {fresh_jwt}"
+                await client.post(f"{server_host}/GetLoginData", headers=hdrs, content=enc_gld)
                 r_show = await client.post(f"{server_host}/GetPlayerPersonalShow", headers=hdrs, content=enc_lookup)
 
+        # Step 3: Request GetPlayerBriefInfo
         r_brief = await client.post(f"{server_host}/GetPlayerBriefInfo", headers=hdrs, content=enc_lookup)
-        return r_show.status_code == 200 and r_brief.status_code == 200
+
+        # Step 4: Request GetPlayerStats
+        r_stats = await client.post(f"{server_host}/GetPlayerStats", headers=hdrs, content=enc_lookup)
+
+        return r_show.status_code == 200 and r_brief.status_code == 200 and r_stats.status_code == 200
     except Exception:
         return False
 

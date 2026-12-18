@@ -4,6 +4,7 @@ import sys
 import time
 from typing import Dict, Any, List
 from flask import Flask, jsonify, request
+from flask_cors import CORS
 
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -13,6 +14,7 @@ from visitor_engine import (
 )
 
 app = Flask(__name__)
+CORS(app)
 DEVELOPER_LINK = "https://t.me/TribhujBhai"
 
 @app.get("/")
@@ -20,8 +22,9 @@ DEVELOPER_LINK = "https://t.me/TribhujBhai"
 def index():
     return jsonify({
         "status": "online",
-        "service": "Free Fire Profile Visitor API OB56",
+        "service": "Free Fire Profile Visitor API OB56 (Vercel Ready)",
         "developer": DEVELOPER_LINK,
+        "total_accounts": len(load_all_visitor_bots()),
         "endpoints": {
             "visit": "/visit?uid={target_uid}&region={region}&count={views}",
             "stats": "/stats"
@@ -73,7 +76,6 @@ def api_stats():
         "status": "success",
         "developer": DEVELOPER_LINK,
         "total_visitor_accounts": len(bots),
-        "accounts_file": "bd_account.json",
         "system_status": "READY"
     })
 

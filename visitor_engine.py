@@ -5,15 +5,6 @@ from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad
 
 sys.path.insert(0, '/home/user/workspace')
-sys.path.insert(0, '/home/user/workspace/ff-level-up-bot')
-
-import importlib.util
-_spec = importlib.util.spec_from_file_location('root_app', '/home/user/workspace/app.py')
-_root_app = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_root_app)
-JihadTokenService = _root_app.JihadTokenService
-SessionCrypto = _root_app.SessionCrypto
-BinaryFrame = _root_app.BinaryFrame
 
 AES_KEY = b"4>!?DMF*4U+:T$.4"
 AES_IV = b"tru1*eN!tIC.b}j~"
@@ -54,30 +45,10 @@ def load_all_visitor_bots(region: Optional[str] = None) -> List[Dict[str, Any]]:
 
     return accounts
 
-async def refresh_bot_token(bot: Dict[str, Any]) -> Optional[str]:
-    uid = bot.get("uid")
-    pwd = bot.get("password")
-    reg = bot.get("region", "BD")
-    if not uid or not pwd:
-        return None
-    try:
-        s = JihadTokenService()
-        res = s.create_token(str(uid), str(pwd), region=reg)
-        s.close()
-        if res.get("status") == "success" and res.get("token"):
-            new_jwt = res.get("token")
-            bot["jwt_token"] = new_jwt
-            return new_jwt
-    except Exception:
-        pass
-    return None
-
 async def async_visit_single(client: httpx.AsyncClient, bot: Dict[str, Any], target_uid: int) -> bool:
     jwt_token = bot.get("jwt_token")
     if not jwt_token:
-        jwt_token = await refresh_bot_token(bot)
-        if not jwt_token:
-            return False
+        return False
 
     account_id = int(bot.get("account_id") or bot.get("uid") or 0)
     server_host = (bot.get("server_url") or "https://clientbp.ppmainecoonghj.com").rstrip("/")
@@ -106,16 +77,14 @@ async def async_visit_single(client: httpx.AsyncClient, bot: Dict[str, Any], tar
 
     try:
         # Step 1: Initialize Session via GetLoginData
-        await client.post(f"{server_host}/GetLoginData", headers=hdrs, content=enc_gld)
+        r_gld = await client.post(f"{server_host}/GetLoginData", headers=hdrs, content=enc_gld)
+        if r_gld.status_code != 200:
+            return False
 
         # Step 2: Request GetPlayerPersonalShow
         r_show = await client.post(f"{server_host}/GetPlayerPersonalShow", headers=hdrs, content=enc_lookup)
-        if r_show.status_code == 401:
-            fresh_jwt = await refresh_bot_token(bot)
-            if fresh_jwt:
-                hdrs["Authorization"] = f"Bearer {fresh_jwt}"
-                await client.post(f"{server_host}/GetLoginData", headers=hdrs, content=enc_gld)
-                r_show = await client.post(f"{server_host}/GetPlayerPersonalShow", headers=hdrs, content=enc_lookup)
+        if r_show.status_code != 200:
+            return False
 
         # Step 3: Request GetPlayerBriefInfo
         r_brief = await client.post(f"{server_host}/GetPlayerBriefInfo", headers=hdrs, content=enc_lookup)
@@ -147,7 +116,7 @@ async def batch_visit_profile(target_uid: int, count: Optional[int] = None, regi
     success_count = 0
     fail_count = 0
 
-    async with httpx.AsyncClient(verify=False, timeout=12.0) as client:
+    async with httpx.AsyncClient(verify=False, timeout=8.0) as client:
         tasks = [async_visit_single(client, bot, target_uid) for bot in active_bots]
         results = await asyncio.gather(*tasks, return_exceptions=True)
 

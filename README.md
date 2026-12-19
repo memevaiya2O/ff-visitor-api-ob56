@@ -85,3 +85,6 @@ curl "https://your-domain.com/gen?count=5&prefix=riadvai_"
 MIT License. Free to use and deploy.
 
 Developer: [https://t.me/TribhujBhai](https://t.me/TribhujBhai)
+Telegram Channels: 
+1️⃣ https://t.me/TechMethod
+2️⃣ https://t.me/Infinity_Codex

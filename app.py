@@ -15,7 +15,7 @@ from visitor_engine import (
 
 app = Flask(__name__)
 CORS(app)
-DEVELOPER_LINK = "https://t.me/TribhujBhai"
+DEVELOPER_LINK = "https://t.me/rockdeveloper"
 
 @app.get("/")
 @app.get("/index")
